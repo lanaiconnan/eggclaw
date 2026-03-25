@@ -1,21 +1,6 @@
-// EggClaw - Core Types
-// 🥚 Lightweight AI Assistant
-
-export interface Message {
-  id: string
-  from: string
-  to: string
-  content: string
-  channel: string
-  timestamp: number
-  metadata?: Record<string, string>
-}
-
-export interface Response {
-  to: string
-  content: string
-  channel: string
-}
+// EggClaw - Config
+import { Message, Response } from './types'
+export { Message, Response }
 
 export interface EggClawConfig {
   name: string

@@ -57,8 +57,7 @@ export class ContextManager {
     this.entries.push(entry)
     this.totalTokens += tokens
 
-    const usageRatio = this.totalTokens / this.maxTokens
-    if (usageRatio >= this.compressionThreshold) {
+    if (this.totalTokens / this.maxTokens >= this.compressionThreshold) {
       this.compress()
     }
   }
@@ -109,7 +108,8 @@ export class ContextManager {
       keptTokens += summary.tokenEstimate
     }
 
-    this.entries = kept
+    // 🔴 Fix #2: 压缩后按时间排序，保证对话历史顺序正确
+    this.entries = kept.sort((a, b) => a.timestamp - b.timestamp)
     this.totalTokens = keptTokens
     this.compressionCount++
 
@@ -136,10 +136,12 @@ export class ContextManager {
     return important.map(e => `[${e.type}] ${e.content}`).join('\n')
   }
 
-  // 获取最近 N 条消息（用于 AI 对话历史）
   getRecentMessages(n = 20): Array<{ role: 'user' | 'assistant'; content: string }> {
     return this.entries
-      .filter(e => e.type === ContextEntryType.UserMessage || e.type === ContextEntryType.AssistantMessage)
+      .filter(e =>
+        e.type === ContextEntryType.UserMessage ||
+        e.type === ContextEntryType.AssistantMessage
+      )
       .slice(-n)
       .map(e => ({
         role: e.type === ContextEntryType.UserMessage ? 'user' : 'assistant',

@@ -10,16 +10,19 @@ export class ClaudeAgent {
   private context: ContextManager
 
   constructor(config: EggClawConfig, context: ContextManager) {
+    // 🔴 Fix #4: 初始化时检查 API Key
+    if (!config.anthropic.apiKey) {
+      throw new Error(
+        'ANTHROPIC_API_KEY is not set. Please add it to your .env file.'
+      )
+    }
     this.config = config
     this.context = context
     this.client = new Anthropic({ apiKey: config.anthropic.apiKey })
   }
 
   async chat(userMessage: string): Promise<string> {
-    // 记录用户消息
     this.context.addUserMessage(userMessage)
-
-    // 获取对话历史
     const history = this.context.getRecentMessages(20)
 
     try {
@@ -36,10 +39,7 @@ Context 使用率: ${this.context.usagePercent()}%`,
       if (content.type !== 'text') return '(非文本响应)'
 
       const reply = content.text
-
-      // 记录助手回复
       this.context.addAssistantMessage(reply)
-
       return reply
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err)

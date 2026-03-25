@@ -1,26 +1,30 @@
 // EggClaw - Web UI Server
-// Express + 简单 Web UI
 
-import express, { Request, Response } from 'express'
+import express, { Request, Response, Application } from 'express'
 import path from 'path'
 import { JobQueue } from '../jobs/queue'
 import { ContextManager } from '../context/manager'
 import { ClaudeAgent } from '../agent/claude'
 import { EggClawConfig } from '../utils/config'
 
+const PUBLIC_DIR = path.resolve(__dirname, '../../src/web/public')
+
+export interface EggClawApp extends Application {
+  setFeishuHandler: (handler: (body: unknown) => void) => void
+}
+
 export function createWebServer(
   config: EggClawConfig,
   jobQueue: JobQueue,
   contextManager: ContextManager,
   agent: ClaudeAgent
-) {
-  const app = express()
+): EggClawApp {
+  const app = express() as unknown as EggClawApp
   app.use(express.json())
-  app.use(express.static(path.join(__dirname, 'public')))
+  app.use(express.static(PUBLIC_DIR))
 
   // ============ API Routes ============
 
-  // 状态
   app.get('/api/status', (_req: Request, res: Response) => {
     res.json({
       name: config.name,
@@ -33,14 +37,12 @@ export function createWebServer(
     })
   })
 
-  // 对话
   app.post('/api/chat', async (req: Request, res: Response) => {
     const { message } = req.body
-    if (!message) {
-      res.status(400).json({ error: 'message is required' })
+    if (!message || typeof message !== 'string') {
+      res.status(400).json({ error: 'message is required and must be a string' })
       return
     }
-
     try {
       const reply = await agent.chat(message)
       res.json({ reply, contextUsage: contextManager.usagePercent() })
@@ -49,18 +51,15 @@ export function createWebServer(
     }
   })
 
-  // Jobs 列表
   app.get('/api/jobs', (_req: Request, res: Response) => {
     res.json(jobQueue.getStats())
   })
 
-  // 取消 Job
   app.delete('/api/jobs/:id', (req: Request, res: Response) => {
-    const cancelled = jobQueue.cancelJob(req.params.id)
+    const cancelled = jobQueue.cancelJob(String(req.params.id))
     res.json({ success: cancelled })
   })
 
-  // Context 状态
   app.get('/api/context', (_req: Request, res: Response) => {
     res.json({
       stats: contextManager.getStats(),
@@ -68,22 +67,27 @@ export function createWebServer(
     })
   })
 
-  // Feishu Webhook
+  // 🔴 Fix #1: Feishu Webhook 正确挂载
+  let feishuWebhookHandler: ((body: unknown) => void) | null = null
+
+  app.setFeishuHandler = (handler: (body: unknown) => void) => {
+    feishuWebhookHandler = handler
+  }
+
   app.post('/webhook/feishu', (req: Request, res: Response) => {
     const body = req.body
-
-    // 飞书验证挑战
     if (body.type === 'url_verification') {
       res.json({ challenge: body.challenge })
       return
     }
-
+    if (feishuWebhookHandler) {
+      feishuWebhookHandler(body)
+    }
     res.json({ code: 0 })
   })
 
-  // 首页 → 返回 Web UI
   app.get('/', (_req: Request, res: Response) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'))
+    res.sendFile(path.join(PUBLIC_DIR, 'index.html'))
   })
 
   return app
