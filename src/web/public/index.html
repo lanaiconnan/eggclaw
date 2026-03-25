@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🥚 EggClaw</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f0f13;
+      color: #e2e8f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    .header {
+      background: #1a1a2e;
+      border-bottom: 1px solid #2d2d44;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .logo { font-size: 24px; }
+    .title { font-size: 18px; font-weight: 700; color: #f8fafc; }
+    .version { font-size: 12px; color: #64748b; background: #1e293b; padding: 2px 8px; border-radius: 10px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+    /* Layout */
+    .main { display: flex; flex: 1; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: #13131f;
+      border-right: 1px solid #2d2d44;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    .sidebar-section h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #475569;
+      margin-bottom: 8px;
+    }
+    .stat-card {
+      background: #1e1e30;
+      border: 1px solid #2d2d44;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .stat-label { font-size: 12px; color: #94a3b8; }
+    .stat-value { font-size: 13px; font-weight: 600; color: #f1f5f9; }
+    .stat-value.green { color: #22c55e; }
+    .stat-value.yellow { color: #eab308; }
+    .stat-value.red { color: #ef4444; }
+
+    .context-bar {
+      height: 6px;
+      background: #1e293b;
+      border-radius: 3px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .context-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.3s ease;
+      background: linear-gradient(90deg, #22c55e, #eab308);
+    }
+
+    /* Chat */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .message { display: flex; gap: 10px; max-width: 80%; }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .message.assistant { align-self: flex-start; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .avatar.user { background: #3b82f6; }
+    .avatar.assistant { background: #7c3aed; }
+
+    .bubble {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .bubble.user { background: #1d4ed8; color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.assistant { background: #1e1e30; border: 1px solid #2d2d44; border-bottom-left-radius: 4px; }
+
+    .typing { display: flex; gap: 4px; padding: 12px 14px; }
+    .typing span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: #64748b; animation: bounce 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+    /* Input */
+    .input-area {
+      padding: 16px 20px;
+      background: #13131f;
+      border-top: 1px solid #2d2d44;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .input-wrap { flex: 1; position: relative; }
+    textarea {
+      width: 100%;
+      background: #1e1e30;
+      border: 1px solid #2d2d44;
+      border-radius: 10px;
+      color: #e2e8f0;
+      font-size: 14px;
+      padding: 10px 14px;
+      resize: none;
+      outline: none;
+      font-family: inherit;
+      line-height: 1.5;
+      max-height: 120px;
+      transition: border-color 0.2s;
+    }
+    textarea:focus { border-color: #6366f1; }
+    textarea::placeholder { color: #475569; }
+
+    .send-btn {
+      background: #6366f1;
+      border: none;
+      border-radius: 10px;
+      color: white;
+      cursor: pointer;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+    .send-btn:hover { background: #4f46e5; }
+    .send-btn:disabled { background: #374151; cursor: not-allowed; }
+
+    /* Welcome */
+    .welcome {
+      text-align: center;
+      padding: 60px 20px;
+      color: #475569;
+    }
+    .welcome .egg { font-size: 64px; margin-bottom: 16px; }
+    .welcome h2 { font-size: 22px; color: #94a3b8; margin-bottom: 8px; }
+    .welcome p { font-size: 14px; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2d2d44; border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <span class="logo">🥚</span>
+    <span class="title">EggClaw</span>
+    <span class="version" id="version">v0.1.0</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <div class="status-dot" id="statusDot"></div>
+    <span style="font-size:13px;color:#64748b" id="statusText">连接中...</span>
+  </div>
+</div>
+
+<div class="main">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <h3>系统状态</h3>
+      <div class="stat-card">
+        <div class="stat-row">
+          <span class="stat-label">运行时间</span>
+          <span class="stat-value green" id="uptime">--</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">飞书集成</span>
+          <span class="stat-value" id="feishuStatus">--</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Context 健康</h3>
+      <div class="stat-card">
+        <div class="stat-row">
+          <span class="stat-label">使用率</span>
+          <span class="stat-value" id="contextPct">0%</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">条目数</span>
+          <span class="stat-value" id="contextEntries">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">压缩次数</span>
+          <span class="stat-value" id="contextCompressions">0</span>
+        </div>
+        <div class="context-bar">
+          <div class="context-bar-fill" id="contextBar" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Jobs 队列</h3>
+      <div class="stat-card">
+        <div class="stat-row">
+          <span class="stat-label">待处理</span>
+          <span class="stat-value" id="jobsPending">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">运行中</span>
+          <span class="stat-value yellow" id="jobsRunning">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">已完成</span>
+          <span class="stat-value green" id="jobsCompleted">0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">失败</span>
+          <span class="stat-value red" id="jobsFailed">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>快捷指令</h3>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button class="quick-btn" onclick="sendQuick('你好！介绍一下你自己')">👋 介绍自己</button>
+        <button class="quick-btn" onclick="sendQuick('现在几点了？')">🕐 当前时间</button>
+        <button class="quick-btn" onclick="sendQuick('帮我写一个简单的待办清单')">📝 待办清单</button>
+        <button class="quick-btn" onclick="sendQuick('给我讲个笑话')">😄 讲个笑话</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div class="chat-area">
+    <div class="messages" id="messages">
+      <div class="welcome">
+        <div class="egg">🥚</div>
+        <h2>你好，我是 EggClaw</h2>
+        <p>轻量级 AI 助手 · 支持飞书集成 · Jobs System</p>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-wrap">
+        <textarea
+          id="input"
+          placeholder="输入消息... (Enter 发送，Shift+Enter 换行)"
+          rows="1"
+        ></textarea>
+      </div>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">发送</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .quick-btn {
+    background: #1e1e30;
+    border: 1px solid #2d2d44;
+    border-radius: 6px;
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 6px 10px;
+    text-align: left;
+    transition: all 0.2s;
+  }
+  .quick-btn:hover { background: #2d2d44; color: #e2e8f0; }
+</style>
+
+<script>
+  const messagesEl = document.getElementById('messages')
+  const inputEl = document.getElementById('input')
+  const sendBtn = document.getElementById('sendBtn')
+
+  // 自动调整输入框高度
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto'
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px'
+  })
+
+  // Enter 发送
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      sendMessage()
+    }
+  })
+
+  function addMessage(role, content) {
+    // 移除欢迎页
+    const welcome = messagesEl.querySelector('.welcome')
+    if (welcome) welcome.remove()
+
+    const div = document.createElement('div')
+    div.className = `message ${role}`
+    div.innerHTML = `
+      <div class="avatar ${role}">${role === 'user' ? '👤' : '🥚'}</div>
+      <div class="bubble ${role}">${escapeHtml(content)}</div>
+    `
+    messagesEl.appendChild(div)
+    messagesEl.scrollTop = messagesEl.scrollHeight
+    return div
+  }
+
+  function addTyping() {
+    const div = document.createElement('div')
+    div.className = 'message assistant'
+    div.id = 'typing'
+    div.innerHTML = `
+      <div class="avatar assistant">🥚</div>
+      <div class="bubble assistant">
+        <div class="typing"><span></span><span></span><span></span></div>
+      </div>
+    `
+    messagesEl.appendChild(div)
+    messagesEl.scrollTop = messagesEl.scrollHeight
+    return div
+  }
+
+  function escapeHtml(text) {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>')
+  }
+
+  async function sendMessage() {
+    const message = inputEl.value.trim()
+    if (!message) return
+
+    inputEl.value = ''
+    inputEl.style.height = 'auto'
+    sendBtn.disabled = true
+
+    addMessage('user', message)
+    const typingEl = addTyping()
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      })
+      const data = await res.json()
+      typingEl.remove()
+
+      if (data.error) {
+        addMessage('assistant', `❌ 错误: ${data.error}`)
+      } else {
+        addMessage('assistant', data.reply)
+        updateContextBar(data.contextUsage)
+      }
+    } catch (err) {
+      typingEl.remove()
+      addMessage('assistant', `❌ 网络错误: ${err.message}`)
+    }
+
+    sendBtn.disabled = false
+    inputEl.focus()
+  }
+
+  function sendQuick(text) {
+    inputEl.value = text
+    sendMessage()
+  }
+
+  function updateContextBar(pct) {
+    document.getElementById('contextPct').textContent = pct + '%'
+    document.getElementById('contextBar').style.width = pct + '%'
+    const el = document.getElementById('contextPct')
+    el.className = 'stat-value ' + (pct < 50 ? 'green' : pct < 75 ? 'yellow' : 'red')
+  }
+
+  // 定时刷新状态
+  async function refreshStatus() {
+    try {
+      const res = await fetch('/api/status')
+      const data = await res.json()
+
+      document.getElementById('version').textContent = 'v' + data.version
+      document.getElementById('statusText').textContent = '运行中'
+      document.getElementById('statusDot').style.background = '#22c55e'
+
+      const uptime = Math.floor(data.uptime)
+      const h = Math.floor(uptime / 3600)
+      const m = Math.floor((uptime % 3600) / 60)
+      const s = uptime % 60
+      document.getElementById('uptime').textContent =
+        h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s}s` : `${s}s`
+
+      document.getElementById('feishuStatus').textContent = data.feishu.enabled ? '✅ 已连接' : '⭕ 未启用'
+      document.getElementById('feishuStatus').className = 'stat-value ' + (data.feishu.enabled ? 'green' : '')
+
+      const ctx = data.context
+      updateContextBar(ctx.usagePercent)
+      document.getElementById('contextEntries').textContent = ctx.totalEntries
+      document.getElementById('contextCompressions').textContent = ctx.compressionCount
+
+      const jobs = data.jobs
+      document.getElementById('jobsPending').textContent = jobs.pending
+      document.getElementById('jobsRunning').textContent = jobs.running
+      document.getElementById('jobsCompleted').textContent = jobs.completed
+      document.getElementById('jobsFailed').textContent = jobs.failed
+    } catch {
+      document.getElementById('statusText').textContent = '连接失败'
+      document.getElementById('statusDot').style.background = '#ef4444'
+    }
+  }
+
+  refreshStatus()
+  setInterval(refreshStatus, 5000)
+</script>
+</body>
+</html>
